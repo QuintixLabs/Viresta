@@ -71,7 +71,7 @@ is "new release: exits fine" "$(check)" "0"
 is "new release: one alert" "$(alerts)" "1"
 is "new release: title" "$(title)" "Viresta 1.1.0 is available"
 is "new release: update button" "$(grep -c -x -- '--action=update=Update' "$FAKE/notify-args")" "1"
-is "new release: off button" "$(grep -c -x -- "--action=off=Don't show again" "$FAKE/notify-args")" "1"
+is "new release: only the update button, nothing that turns alerts off" "$(grep -c -- '--action=' "$FAKE/notify-args")" "1"
 is "version remembered" "$(cat "$STATE/notified-version")" "1.1.0"
 is "the folder is not moved" "$(git -C "$VIRESTA" rev-parse HEAD)" "$before"
 is "no tags are downloaded" "$(git -C "$VIRESTA" tag)" "v1.0.0"
@@ -115,12 +115,7 @@ is "update button: the update runs, then the shell" "$(tr '\n' ' ' <<<"$out")" "
 
 mkdir -p "$(dirname "$OPTIONS")"
 printf 'vicinae=0\ndrivers=1\n' >"$OPTIONS"
-clean
-echo off >"$FAKE/click"
-is "off button: exits fine" "$(check)" "0"
-is "off button: saved" "$(grep -c -x 'update_notifications=0' "$OPTIONS")" "1"
-is "off button: other options kept" "$(grep -c -E '^(vicinae=0|drivers=1)$' "$OPTIONS")" "2"
-missing "off button: opens nothing" "$FAKE/kitty-args"
+viresta update --notifications-off >/dev/null
 
 release 2.0.0
 clean

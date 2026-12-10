@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
 # viresta-update-check
-# Tells the user once about each new Viresta release. It never updates by itself.
-# Started by viresta-update-check.timer. If anything is missing, like the internet, it
-# stays quiet and the next check tries again.
+# Tells the user once about each new Viresta release.
 
 set -euo pipefail
 
@@ -50,22 +48,15 @@ is_newer_version "$version" "$(viresta_version)" || exit 0
 # Alert
 # ------------------------------------------------------------
 
-# Waits for the user, and stays on screen so the buttons can still be used. If the session
-# ends first, nothing is saved, so the next login alerts again.
 action="$(notify-send \
     --app-name=Viresta \
     --icon=system-software-update \
     --expire-time=0 \
     --action=update=Update \
-    --action=off="Don't show again" \
     "Viresta $version is available")" || exit 0
 
 printf '%s\n' "$version" >"$NOTIFIED_VERSION_FILE"
 
-# After the update, the window turns into the user's own shell, so it stays open. kitty
-# only sees that, so it never adds its own "failed" line, even after Ctrl+C. Viresta's
-# own message about what went wrong is still on screen.
-case "$action" in
-    update) exec kitty --directory "$SCRIPT_DIR" sh -c '"$1"; exec "${SHELL:-bash}"' sh "$SCRIPT_DIR/update.sh" ;;
-    off) save_option update_notifications 0 ;;
-esac
+if [ "$action" = update ]; then
+    exec kitty --directory "$SCRIPT_DIR" sh -c '"$1"; exec "${SHELL:-bash}"' sh "$SCRIPT_DIR/update.sh"
+fi
