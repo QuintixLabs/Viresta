@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 
 # viresta-theme-sync
-# Changes the wallpaper, login screen, profile picture, fastfetch logo, OBS theme and
-# VSCodium theme when the theme changes.
-# Started by viresta-theme-sync.path when kdeglobals changes. Themes without a
-# wallpaper path or picture keep the current one.
+# Changes the wallpaper, login screen, profile picture, fastfetch logo and so on...
 
 set -euo pipefail
 
