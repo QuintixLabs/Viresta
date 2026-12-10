@@ -289,15 +289,42 @@ fake_system_folders() {
     printf '[Desktop Entry]\nName=OBS Studio\nExec=obs\n' >"$SYS/usr/share/applications/com.obsproject.Studio.desktop"
 }
 
-# run_script <script and options> [answers...]: runs it in a real terminal, and types
-# each answer after a pause. STATUS and OUT hold how it ended and what was on screen.
+# What every question ends with on screen: the menu's footer, a yes or no question, and
+# the password.
+QUESTION_PATTERN='Enter continue|\[y/N\]|\[Y/n\]|Password for'
+
+# answer_when_asked [answers...]: types each answer once a new question is on screen.
+# Typed any earlier, on a slow computer an answer can reach the wrong question, like the
+# menu, which reads one key at a time, and the run then waits forever. If the script ends
+# first, the answers left are not needed, and no question is waited for more than 60s.
+answer_when_asked() {
+    local answer seen=0 tries
+
+    for answer in "$@"; do
+        tries=0
+        until tail -c +"$((seen + 1))" "$TEST_DIR/screen" 2>/dev/null | grep -aqE "$QUESTION_PATTERN"; do
+            grep -aq 'Script done' "$TEST_DIR/screen" 2>/dev/null && return 0
+            [ "$tries" -lt 1200 ] || break
+            tries=$((tries + 1))
+            sleep 0.05
+        done
+        seen="$(stat -c %s "$TEST_DIR/screen" 2>/dev/null || echo 0)"
+        printf '%s\n' "$answer"
+    done
+    # The last answer gets read before the end of the input.
+    sleep 0.3
+}
+
+# run_script <script and options> [answers...]: runs it in a real terminal, and answers
+# each question as it comes. STATUS and OUT hold how it ended and what was on screen.
 # PRINTED is everything that was printed, even what the spinner drew over later.
 run_script() {
     local command="$1"
     shift
 
-    { sleep 0.6; for answer in "$@"; do printf '%s\n' "$answer"; sleep 0.5; done; sleep 0.3; } \
-        | script -qec "cd '$VIRESTA' && bash $command" "$TEST_DIR/screen" >/dev/null 2>&1
+    : >"$TEST_DIR/screen"
+    # -f writes the screen out as it happens, so the questions can be seen right away.
+    answer_when_asked "$@" | script -qefc "cd '$VIRESTA' && bash $command" "$TEST_DIR/screen" >/dev/null 2>&1
     STATUS=$?
     OUT="$(sed -e 's/\r$//' -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/.*\r//' "$TEST_DIR/screen")"
     PRINTED="$(sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/\r/\n/g' "$TEST_DIR/screen")"
